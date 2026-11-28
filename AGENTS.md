@@ -35,7 +35,7 @@ task build
 - `task build`：编译 API server
 - `task test`：运行全部测试
 - `task check`：执行格式检查、sqlc 生成、测试、lint（含 vet）、编译和 diff 检查，不自动格式化源文件
-- `task build-all TARGET_OS=linux TARGET_ARCH=amd64`：交叉编译 server、migrate 和 worker
+- `task build-all TARGET_OS=linux TARGET_ARCH=amd64`：交叉编译 server、migrate、worker 和 mcp-token
 - `task fmt` / `task vet`：单独执行格式化或静态检查
 - `task sqlc`：生成类型安全 SQL 代码
 - `task migrate`：执行 Atlas 数据库迁移
@@ -212,6 +212,13 @@ GO_API_DATABASE__PASSWORD
 1. 在 `config/config.yaml` 的 `common` 或环境段中添加配置。
 2. 在 `internal/config/config.go` 的强类型结构体中添加字段。
 3. 如需环境变量覆盖，直接使用 `GO_API_` + 路径转换后的变量名，不需要新增绑定代码。
+
+## MCP 工具规范
+
+- `internal/mcp` 管理显式注册的工具。默认关闭，通过 `GO_API_MCP__ENABLED` 和逗号分隔的 `GO_API_MCP__TOOLS` 配置。
+- 工具使用独立类型化入参与输出。复用 Service 和资源访问规则。用户身份来自专用 Bearer Token，权限继续使用项目 RBAC。
+- 工具可见性和执行都校验当前权限。MCP 专用权限先加入启动种子。新增工具同步更新中英文 [MCP 接入指南](docs/mcp.zh-CN.md)，并验证未授权发现、直接调用和 Token 撤销。
+- 本地 Token 管理通过 `task mcp-token -- issue|list|revoke ...`。Token 明文只在签发时输出。
 
 ## Adding new modules (新增模块注意事项)
 

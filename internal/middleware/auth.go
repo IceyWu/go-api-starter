@@ -11,6 +11,7 @@ import (
 	"go-api-starter/internal/transport"
 
 	"go-api-starter/internal/model"
+	"go-api-starter/internal/platform/auth"
 	"go-api-starter/internal/platform/response"
 )
 
@@ -205,6 +206,54 @@ func (m *AuthMiddleware) RequireAuth() transport.HandlerFunc {
 		// Set user ID and token in context
 		c.Set("userID", userIDUint)
 		c.Set("token", tokenString)
+		c.Next()
+	}
+}
+
+// RequireAccessToken authenticates a current account without the REST bypass or freeze cache.
+func (m *AuthMiddleware) RequireAccessToken() transport.HandlerFunc {
+	jwtManager := auth.NewJWTManager(m.jwtSecret, 0, 0)
+	return func(c *transport.Context) {
+		scheme, token, found := strings.Cut(c.GetHeader("Authorization"), " ")
+		if !found || !strings.EqualFold(scheme, "Bearer") {
+			response.Unauthorized(c, "缺少认证令牌")
+			c.Abort()
+			return
+		}
+		claims, err := jwtManager.ValidateAccessToken(token)
+		if err != nil || claims.ExpiresAt == nil || claims.UserID == 0 {
+			response.Unauthorized(c, "认证令牌无效")
+			c.Abort()
+			return
+		}
+		ctx := c.Request.Context()
+		if m.blacklistChecker != nil {
+			blocked, err := m.blacklistChecker.IsTokenBlacklisted(ctx, token)
+			if err != nil {
+				response.InternalError(c, "认证服务暂不可用")
+				c.Abort()
+				return
+			}
+			if blocked {
+				response.Unauthorized(c, "认证令牌已失效")
+				c.Abort()
+				return
+			}
+		}
+		user, err := m.userRepo.FindByID(ctx, claims.UserID)
+		if err != nil {
+			response.Unauthorized(c, "用户不存在")
+			c.Abort()
+			return
+		}
+		if user.Freezed {
+			response.Forbidden(c, "用户已被冻结")
+			c.Abort()
+			return
+		}
+		c.Set("userID", user.ID)
+		c.Set("userUID", user.UID)
+		c.Set("token", token)
 		c.Next()
 	}
 }

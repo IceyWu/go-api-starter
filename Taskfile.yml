@@ -11,7 +11,7 @@ tasks:
       - task --list
 
   build:
-    desc: Build an application binary (COMMAND=server, worker, or migrate)
+    desc: Build an application binary (COMMAND=server, worker, migrate, or mcp-token)
     vars:
       COMMAND: '{{.COMMAND | default "server"}}'
     env:
@@ -22,7 +22,7 @@ tasks:
       - go build {{.BUILD_FLAGS}} -o bin/{{.COMMAND}}{{if eq .TARGET_OS "windows"}}.exe{{end}} ./cmd/{{.COMMAND}}
 
   build-all:
-    desc: Build server, migration, and worker binaries
+    desc: Build server, migration, worker, and MCP token binaries
     cmds:
       - task: build
         vars: {COMMAND: server, BUILD_FLAGS: '-ldflags="-s -w"'}
@@ -30,6 +30,20 @@ tasks:
         vars: {COMMAND: migrate, BUILD_FLAGS: '-ldflags="-s -w"'}
       - task: build
         vars: {COMMAND: worker, BUILD_FLAGS: '-ldflags="-s -w"'}
+
+      - task: build
+        vars: {COMMAND: mcp-token, BUILD_FLAGS: '-ldflags="-s -w"'}
+
+  mcp-token:
+    desc: Manage MCP tokens (ENVIRONMENT=development or production)
+    vars:
+      ENVIRONMENT: '{{.ENVIRONMENT | default "development"}}'
+      ENV_FILE: '.env.{{if eq .ENVIRONMENT "production"}}prod{{else}}dev{{end}}'
+    dotenv: ['{{.ENV_FILE}}', '{{.ENV_FILE}}.local']
+    env:
+      APP_ENV: '{{.ENVIRONMENT}}'
+    cmds:
+      - go run ./cmd/mcp-token {{.CLI_ARGS}}
 
   dev:
     desc: Build and run the development server
@@ -100,6 +114,11 @@ tasks:
         vars:
           CLI_ARGS: '-tags=integration {{.CLI_ARGS}}'
 
+  test-real-services:
+    desc: Run only the MySQL and Redis integration tests with the race detector
+    cmds:
+      - go test -race -tags=integration -count=1 -run '^Test(MySQLConnectionAndSchema|RealRedisAtomicCacheContract|VerificationCodeWithRealRedis)$' ./...
+
   fmt:
     desc: Format Go source files
     cmds:
@@ -108,7 +127,7 @@ tasks:
   lint:
     desc: Run golangci-lint
     cmds:
-      - go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.14.0 run
+      - go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.15.0 run
 
   vet:
     desc: Run go vet
@@ -118,7 +137,7 @@ tasks:
   security:
     desc: Scan Go dependencies for known vulnerabilities
     cmds:
-      - go run golang.org/x/vuln/cmd/govulncheck@v1.9.0 {{.CLI_ARGS}} ./...
+      - go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 {{.CLI_ARGS}} ./...
 
   atlas-validate:
     desc: Validate migration checksums

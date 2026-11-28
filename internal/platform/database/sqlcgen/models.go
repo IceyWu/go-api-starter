@@ -73,6 +73,16 @@ type FileColor struct {
 	CreatedAt  time.Time       `json:"created_at"`
 }
 
+type McpToken struct {
+	Uid           string        `json:"uid"`
+	UserUid       string        `json:"user_uid"`
+	Name          string        `json:"name"`
+	TokenHash     string        `json:"token_hash"`
+	CreatedAtUnix int64         `json:"created_at_unix"`
+	ExpiresAtUnix int64         `json:"expires_at_unix"`
+	RevokedAtUnix sql.NullInt64 `json:"revoked_at_unix"`
+}
+
 type MultipartUpload struct {
 	ID          int64          `json:"id"`
 	UploadID    string         `json:"upload_id"`

@@ -29,22 +29,7 @@ func Run() error {
 	cfg := config.Load()
 	logger.Init(cfg.Log.Level, cfg.Log.Format, cfg.Log.Output, cfg.Log.FilePath)
 
-	db, err := database.Init(&database.Config{
-		Driver:          cfg.Database.Driver,
-		Path:            cfg.Database.Path,
-		Host:            cfg.Database.Host,
-		Port:            cfg.Database.Port,
-		Username:        cfg.Database.Username,
-		Password:        cfg.Database.Password,
-		DBName:          cfg.Database.DBName,
-		Charset:         cfg.Database.Charset,
-		MaxIdleConns:    cfg.Database.MaxIdleConns,
-		MaxOpenConns:    cfg.Database.MaxOpenConns,
-		ConnMaxLifetime: time.Duration(cfg.Database.ConnMaxLifetime) * time.Second,
-		ConnectTimeout:  time.Duration(cfg.Database.ConnectTimeout) * time.Second,
-		ReadTimeout:     time.Duration(cfg.Database.ReadTimeout) * time.Second,
-		WriteTimeout:    time.Duration(cfg.Database.WriteTimeout) * time.Second,
-	})
+	db, err := database.InitFromConfig(cfg.Database)
 	if err != nil {
 		return fmt.Errorf("failed to connect to database: %w", err)
 	}
@@ -60,7 +45,11 @@ func Run() error {
 	}
 	setStorageBaseURL(cfg)
 
-	r, permMw, container := router.Setup(db)
+	r, permMw, container, err := router.SetupChecked(db, cfg)
+	if err != nil {
+		_ = closeDB(db)
+		return fmt.Errorf("configure HTTP routes: %w", err)
+	}
 	seed.SyncPermissions(db, permMw.CollectedCodes())
 	if cfg.App.AdminEmail != "" {
 		seed.SyncAdminUser(db, cfg.App.AdminEmail, cfg.App.AdminPassword)

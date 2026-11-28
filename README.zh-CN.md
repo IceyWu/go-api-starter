@@ -32,7 +32,7 @@
 
 ## 快速开始
 
-需要 Go 1.27.2+。
+需要 Go 1.27.4+。
 
 ```bash
 git clone https://github.com/IceyWu/go-api-starter.git
@@ -127,6 +127,10 @@ DELETE /api/v1/uploads/{id}
 客户端只接收预签名 URL 并提交分片 ETag；对象 Key、大小和类型由服务端生成并校验。
 
 开发环境默认端口为 `9527`，生产环境默认为 `8080`。
+
+## 远程 MCP
+
+模板支持按白名单将业务操作开放为远程 MCP 工具，默认关闭。工具选择、Bearer Token 签发和客户端配置见 [MCP 接入指南](docs/mcp.zh-CN.md)。
 
 ## 配置
 

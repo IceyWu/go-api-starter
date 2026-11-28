@@ -12,3 +12,14 @@ CREATE TABLE colors (id INTEGER PRIMARY KEY, hex TEXT NOT NULL UNIQUE, r INTEGER
 CREATE TABLE file_colors (id INTEGER PRIMARY KEY, file_id INTEGER NOT NULL, color_id INTEGER NOT NULL, is_primary BOOLEAN NOT NULL DEFAULT FALSE, rank INTEGER NOT NULL DEFAULT 0, percentage REAL, created_at DATETIME NOT NULL, UNIQUE(file_id, color_id));
 CREATE TABLE video_variants (id INTEGER PRIMARY KEY, file_id INTEGER NOT NULL, quality TEXT NOT NULL, key TEXT NOT NULL, format TEXT NOT NULL DEFAULT 'mp4', size INTEGER, width INTEGER, height INTEGER, bitrate INTEGER, fps INTEGER, duration REAL, created_at DATETIME NOT NULL);
 CREATE TABLE transcoding_tasks (id INTEGER PRIMARY KEY, task_id TEXT NOT NULL UNIQUE, file_id INTEGER, source_url TEXT NOT NULL, webhook_url TEXT, provider TEXT NOT NULL DEFAULT 'aliyun_mps', status TEXT NOT NULL, resolutions BLOB, external_job_ids BLOB, results BLOB, error_msg TEXT, created_at DATETIME NOT NULL, updated_at DATETIME NOT NULL, completed_at DATETIME, deleted_at DATETIME);
+CREATE TABLE mcp_tokens (
+    uid TEXT PRIMARY KEY NOT NULL,
+    user_uid TEXT NOT NULL,
+    name TEXT NOT NULL,
+    token_hash TEXT NOT NULL UNIQUE,
+    created_at_unix INTEGER NOT NULL,
+    expires_at_unix INTEGER NOT NULL,
+    revoked_at_unix INTEGER,
+    FOREIGN KEY (user_uid) REFERENCES users (uid) ON DELETE CASCADE
+);
+CREATE INDEX mcp_tokens_user_uid_idx ON mcp_tokens (user_uid);

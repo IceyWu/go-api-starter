@@ -99,6 +99,10 @@ YAML 配置按照功能划分：
 
 MySQL 启动时会先校验连接配置和库名，再查询 `INFORMATION_SCHEMA`；仅当目标库不存在时才创建，不会删除或替换已有数据库。目标库缺失时，配置的 MySQL 账号需要 `CREATE DATABASE` 权限；也可以提前建库并授予应用账号访问权限。
 
+## 远程 MCP
+
+`mcp.enabled` 默认为 `false`。启用时，`mcp.tools` 必须填写有效的已注册工具名。环境变量 `GO_API_MCP__TOOLS` 使用逗号分隔。Token 签发方式见 [MCP 接入指南](mcp.zh-CN.md)。
+
 ## 推荐用法
 
 开发环境：

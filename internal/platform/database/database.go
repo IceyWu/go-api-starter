@@ -13,6 +13,7 @@ import (
 	_ "github.com/glebarez/go-sqlite" // CGO-free SQLite driver
 	mysqldriver "github.com/go-sql-driver/mysql"
 	"github.com/jmoiron/sqlx"
+	"go-api-starter/internal/config"
 	"go-api-starter/internal/platform/logger"
 )
 
@@ -32,6 +33,26 @@ type Config struct {
 	ConnectTimeout  time.Duration
 	ReadTimeout     time.Duration
 	WriteTimeout    time.Duration
+}
+
+// InitFromConfig opens the configured application database.
+func InitFromConfig(cfg config.DatabaseConfig) (*sqlx.DB, error) {
+	return Init(&Config{
+		Driver:          cfg.Driver,
+		Path:            cfg.Path,
+		Host:            cfg.Host,
+		Port:            cfg.Port,
+		Username:        cfg.Username,
+		Password:        cfg.Password,
+		DBName:          cfg.DBName,
+		Charset:         cfg.Charset,
+		MaxIdleConns:    cfg.MaxIdleConns,
+		MaxOpenConns:    cfg.MaxOpenConns,
+		ConnMaxLifetime: time.Duration(cfg.ConnMaxLifetime) * time.Second,
+		ConnectTimeout:  time.Duration(cfg.ConnectTimeout) * time.Second,
+		ReadTimeout:     time.Duration(cfg.ReadTimeout) * time.Second,
+		WriteTimeout:    time.Duration(cfg.WriteTimeout) * time.Second,
+	})
 }
 
 // Init initializes database connection based on driver type

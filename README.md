@@ -55,7 +55,7 @@ The API process does not perform local video transcoding. When enabled, it creat
 
 ### Requirements
 
-- Go 1.27.2+
+- Go 1.27.4+
 - [Task](https://taskfile.dev/)
 - MySQL 8+ and Redis for a production-like environment
 - Docker Compose (optional)
@@ -143,6 +143,10 @@ The client only receives presigned URLs and submits part ETags. Object keys,
 size, and content type are controlled and verified by the server.
 
 The default development port is `9527`; the default production port is `8080`.
+
+## Remote MCP
+
+Expose selected application operations as remote MCP tools. The endpoint is disabled by default. Enable a tool allowlist and issue a bearer token using the [MCP guide](docs/mcp.md).
 
 ## Configuration
 

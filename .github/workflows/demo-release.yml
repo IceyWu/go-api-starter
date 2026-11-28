@@ -17,24 +17,125 @@ jobs:
   publish:
     if: github.event.pull_request.merged == true && contains(github.event.pull_request.labels.*.name, 'demo-update')
     runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      mysql:
+        image: mysql:26.10.0.1
+        env:
+          MYSQL_ROOT_PASSWORD: test
+          MYSQL_DATABASE: go_api_starter
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -ptest"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+      redis:
+        image: redis:8.12.0-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd="redis-cli ping"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+    env:
+      IMAGE: ghcr.io/iceywu/lev-stack-demo-api:sha-${{ github.event.pull_request.merge_commit_sha }}
+      APP_ENV: development
+      GO_API_SERVER__HOST: 127.0.0.1
+      GO_API_SERVER__PORT: "8080"
+      GO_API_DATABASE__DRIVER: mysql
+      GO_API_DATABASE__HOST: 127.0.0.1
+      GO_API_DATABASE__USERNAME: root
+      GO_API_DATABASE__PASSWORD: test
+      GO_API_DATABASE__DBNAME: go_api_starter
+      GO_API_REDIS__ENABLED: "true"
+      GO_API_REDIS__HOST: 127.0.0.1
+      GO_API_APP__JWT_SECRET: ci-isolated-secret-at-least-32-characters
+      GO_API_MCP__ENABLED: "true"
+      GO_API_MCP__TOOLS: get_my_profile,list_users
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.pull_request.merge_commit_sha }}
+
+      - name: Set up Go
+        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: true
+          cache-dependency-path: go.sum
+
+      - name: Install Task
+        uses: go-task/setup-task@a00fbb05ce67b35648be3c78cbc9fd85354c757e # v2.2.0
+        with:
+          version: 3.54.0
+
+      - name: Scan release dependencies
+        run: task security
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Build the release image once
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          load: true
+          tags: ${{ env.IMAGE }}
+          cache-from: type=gha,scope=lev-stack-demo-api
+          cache-to: type=gha,scope=lev-stack-demo-api,mode=max,ignore-error=true
+
+      - name: Apply migrations from the release image
+        run: |
+          docker run --rm --network host --entrypoint /app/migrate \
+            -e APP_ENV -e GO_API_DATABASE__DRIVER -e GO_API_DATABASE__HOST \
+            -e GO_API_DATABASE__USERNAME -e GO_API_DATABASE__PASSWORD \
+            -e GO_API_DATABASE__DBNAME "$IMAGE"
+
+      - name: Run MySQL and Redis integration tests
+        env:
+          CGO_ENABLED: "1"
+          MYSQL_TEST_DSN: root:test@tcp(127.0.0.1:3306)/go_api_starter?parseTime=true&multiStatements=true
+          REDIS_TEST_ADDR: 127.0.0.1:6379
+          REQUIRE_INTEGRATION: "true"
+        run: task test-real-services
+
+      - name: Smoke-test the same release image
+        run: |
+          docker run --detach --name go-api-release-smoke --network host \
+            -e APP_ENV -e GO_API_SERVER__HOST -e GO_API_SERVER__PORT \
+            -e GO_API_DATABASE__DRIVER -e GO_API_DATABASE__HOST \
+            -e GO_API_DATABASE__USERNAME -e GO_API_DATABASE__PASSWORD \
+            -e GO_API_DATABASE__DBNAME -e GO_API_REDIS__ENABLED -e GO_API_REDIS__HOST \
+            -e GO_API_APP__JWT_SECRET -e GO_API_MCP__ENABLED -e GO_API_MCP__TOOLS "$IMAGE"
+          trap 'docker rm -f go-api-release-smoke >/dev/null' EXIT
+          for attempt in $(seq 1 20); do
+            if curl --fail --silent http://127.0.0.1:8080/health/ready >/dev/null \
+              && curl --fail --silent http://127.0.0.1:8080/api/v1/system/ping >/dev/null \
+              && [ "$(curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:8080/mcp)" = "401" ]; then
+              exit 0
+            fi
+            sleep 1
+          done
+          docker logs go-api-release-smoke
+          exit 1
+
       - uses: docker/login-action@v3
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - uses: docker/setup-buildx-action@v3
-      - uses: docker/build-push-action@v7
-        id: image
-        with:
-          context: .
-          push: true
-          tags: ghcr.io/iceywu/lev-stack-demo-api:sha-${{ github.event.pull_request.merge_commit_sha }}
-          cache-from: type=gha,scope=lev-stack-demo-api
-          cache-to: type=gha,scope=lev-stack-demo-api,mode=max,ignore-error=true
+
+      - name: Push the verified image and record its digest
+        id: push
+        run: |
+          docker push "$IMAGE"
+          image_name="${IMAGE%:*}"
+          digest="$(docker inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$IMAGE" | awk -F@ -v image="$image_name" '$1 == image { print $2; exit }')"
+          [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]]
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+
       - uses: actions/create-github-app-token@v2
         id: app-token
         with:
@@ -54,7 +155,7 @@ jobs:
               "repository": "IceyWu/go-api-starter",
               "source_sha": "${{ github.event.pull_request.merge_commit_sha }}",
               "image": "ghcr.io/iceywu/lev-stack-demo-api",
-              "digest": "${{ steps.image.outputs.digest }}",
+              "digest": "${{ steps.push.outputs.digest }}",
               "source_pr_number": ${{ github.event.pull_request.number }},
               "source_pr_url": "${{ github.event.pull_request.html_url }}"
             }

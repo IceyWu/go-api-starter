@@ -2,6 +2,7 @@ package router
 
 import (
 	"context"
+	"errors"
 	"github.com/danielgtaylor/huma/v2"
 	humachi "github.com/danielgtaylor/huma/v2/adapters/humachi"
 	"github.com/jmoiron/sqlx"
@@ -17,9 +18,12 @@ import (
 	"go-api-starter/internal/config"
 	"go-api-starter/internal/container"
 	"go-api-starter/internal/handler"
+	"go-api-starter/internal/mcp"
 	"go-api-starter/internal/middleware"
 	"go-api-starter/internal/platform/llmstxt"
 	"go-api-starter/internal/platform/metrics"
+	"go-api-starter/internal/repository"
+	"go-api-starter/internal/service"
 )
 
 // Setup configures and returns the router, permission middleware, and DI container.
@@ -29,8 +33,17 @@ func Setup(db *sqlx.DB) (*transport.Engine, *middleware.PermissionMiddleware, *c
 
 // SetupWithConfig builds an isolated application with the supplied configuration.
 func SetupWithConfig(db *sqlx.DB, cfg *config.Config) (*transport.Engine, *middleware.PermissionMiddleware, *container.Container) {
+	r, permMw, c, err := SetupChecked(db, cfg)
+	if err != nil {
+		panic(err)
+	}
+	return r, permMw, c
+}
+
+// SetupChecked reports startup configuration errors to the caller.
+func SetupChecked(db *sqlx.DB, cfg *config.Config) (*transport.Engine, *middleware.PermissionMiddleware, *container.Container, error) {
 	if cfg == nil {
-		panic("router: configuration is required")
+		return nil, nil, nil, errors.New("router: configuration is required")
 	}
 	r := transport.New()
 	humaConfig := huma.DefaultConfig("go-api-starter", "2.0.0")
@@ -122,6 +135,19 @@ func SetupWithConfig(db *sqlx.DB, cfg *config.Config) (*transport.Engine, *middl
 	base.StaticFile("/logo.svg", "./public/logo.svg")
 	base.StaticFile("/favicon.ico", "./public/favicon.ico")
 
+	tokens := service.NewMCPTokenService(repository.NewMCPTokenRepository(db))
+	roles := repository.NewUserRoleRepository(db)
+	if cfg.MCP.Enabled {
+		mcpHandler, err := mcp.NewHandler(cfg.App.Name, cfg.MCP.Tools, tokens, c.UserService(), roles.ActivePermissionCodes)
+		if err != nil {
+			return nil, nil, nil, err
+		}
+		wrapped := transport.WrapH(mcpHandler)
+		base.GET("/mcp", wrapped)
+		base.POST("/mcp", wrapped)
+		base.DELETE("/mcp", wrapped)
+	}
+
 	// API routes
 	api := base.Group("/api/v1")
 
@@ -131,6 +157,7 @@ func SetupWithConfig(db *sqlx.DB, cfg *config.Config) (*transport.Engine, *middl
 	registerFileRoutes(api, c, authMw)
 	registerPermissionRoutes(api, c, authMw, permMw)
 	registerVerificationRoutes(api, c)
+	registerMCPManagementRoutes(api, cfg, tokens, roles, authMw, permMw)
 
 	// WebSocket route
 	registerWsRoutes(base, c)
@@ -157,5 +184,5 @@ func SetupWithConfig(db *sqlx.DB, cfg *config.Config) (*transport.Engine, *middl
 	})
 	llmsHandler.RegisterRoutes(base)
 
-	return r, permMw, c
+	return r, permMw, c, nil
 }

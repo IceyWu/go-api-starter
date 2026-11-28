@@ -99,6 +99,10 @@ Video transcoding uses Alibaba Cloud MPS. The API creates and tracks tasks; the 
 
 On MySQL startup, the server validates the connection settings and schema name, checks `INFORMATION_SCHEMA`, and creates the schema only if it is missing. Existing databases are never dropped or replaced. The configured MySQL account needs `CREATE DATABASE` permission only when the schema must be created; otherwise create it ahead of time and grant the app account access.
 
+## Remote MCP
+
+`mcp.enabled` defaults to `false`. When enabled, `mcp.tools` must contain valid registered tool names. Use a comma-separated `GO_API_MCP__TOOLS` environment override. Credentials are issued with the command in the [MCP guide](mcp.md).
+
 ## Recommended usage
 
 Local development:

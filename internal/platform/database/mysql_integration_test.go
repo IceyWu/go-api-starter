@@ -24,7 +24,7 @@ func TestMySQLConnectionAndSchema(t *testing.T) {
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = db.Close() })
 	require.NoError(t, db.Ping())
-	for _, table := range []string{"users", "files", "transcoding_tasks"} {
+	for _, table := range []string{"users", "files", "transcoding_tasks", "mcp_tokens"} {
 		var count int
 		require.NoError(t, db.Get(&count, "SELECT COUNT(*) FROM "+table))
 	}

@@ -107,6 +107,10 @@ common:
     secret: ""
     paths: []
 
+  mcp:
+    enabled: false
+    tools: []
+
   rate_limit:
     global_per_minute: 3000
     user_per_minute: 600

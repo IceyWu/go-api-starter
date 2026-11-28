@@ -5,6 +5,7 @@ import (
 
 	"go-api-starter/internal/container"
 	"go-api-starter/internal/middleware"
+	"go-api-starter/internal/model"
 )
 
 func registerUserRoutes(api *transport.RouterGroup, c *container.Container, authMw *middleware.AuthMiddleware, permMw *middleware.PermissionMiddleware) {
@@ -24,7 +25,7 @@ func registerUserRoutes(api *transport.RouterGroup, c *container.Container, auth
 
 		// User management endpoints (需要权限)
 		users.POST("", permMw.RequirePermission("user.create"), userH.Create)
-		users.GET("", permMw.RequirePermission("user.read"), userH.List)
+		users.GET("", permMw.RequirePermission(model.PermissionUserRead), userH.List)
 		users.PUT("/:uid", permMw.RequirePermission("user.update"), userH.Update)
 		users.DELETE("/:uid", permMw.RequirePermission("user.delete"), userH.Delete)
 	}

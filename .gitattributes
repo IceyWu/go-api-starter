@@ -1,0 +1,3 @@
+# Atlas migration checksums are sensitive to line endings.
+migrations/**/*.sql text eol=lf
+migrations/**/atlas.sum text eol=lf

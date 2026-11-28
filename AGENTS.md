@@ -35,7 +35,7 @@ task build
 - `task build`：编译 API server
 - `task test`：运行全部测试
 - `task check`：执行格式检查、sqlc 生成、测试、lint（含 vet）、编译和 diff 检查，不自动格式化源文件
-- `task build-all TARGET_OS=linux TARGET_ARCH=amd64`：交叉编译 server、migrate 和 worker
+- `task build-all TARGET_OS=linux TARGET_ARCH=amd64`：交叉编译 server、migrate、worker 和 mcp-token
 - `task fmt` / `task vet`：单独执行格式化或静态检查
 - `task sqlc`：生成类型安全 SQL 代码
 - `task migrate`：执行 Atlas 数据库迁移
@@ -65,7 +65,7 @@ task lint
 ```
 
 - 单包测试使用 `task test-package PACKAGE=<package>`；项目完整验证必须使用 `task test` 或 `task check`
-- CI 使用 `task check-ci TEST_ARGS="-race -tags=integration -count=1"`，随后构建 Docker 镜像验证生产二进制，避免重复编译。单元、集成及竞态测试只运行一次。有效测试与对应 Go 包放在一起，外部服务测试使用 `integration` build tag；临时验证程序和操作记录不放进模板。
+- PR CI 使用 `task check-ci TEST_ARGS="-race -count=1"` 进行源码检查和单元测试。演示发布会扫描依赖、构建一次镜像、用该镜像执行迁移和冒烟检查，并通过 `task test-real-services` 验证真实 MySQL 和 Redis 后发布镜像。新增外部服务测试时，将其登记到该任务。有效测试与对应 Go 包放在一起，外部服务测试使用 `integration` build tag；临时验证程序和操作记录不放进模板。
 - 修改代码后务必确保 `task build` 或 `task check` 通过
 - `/openapi.json` 是完整业务 OpenAPI 契约；`/huma-openapi.json` 仅用于查看当前已注册的 Huma typed operations
 - 当前 HTTP 处理器通过 `internal/transport` 的 Chi transport helpers 运行，不再使用 Gin/Gin-compatible 命名
@@ -212,6 +212,13 @@ GO_API_DATABASE__PASSWORD
 1. 在 `config/config.yaml` 的 `common` 或环境段中添加配置。
 2. 在 `internal/config/config.go` 的强类型结构体中添加字段。
 3. 如需环境变量覆盖，直接使用 `GO_API_` + 路径转换后的变量名，不需要新增绑定代码。
+
+## MCP 工具规范
+
+- `internal/mcp` 管理显式注册的工具。默认关闭，通过 `GO_API_MCP__ENABLED` 和逗号分隔的 `GO_API_MCP__TOOLS` 配置。
+- 工具使用独立类型化入参与输出。复用 Service 和资源访问规则。用户身份来自专用 Bearer Token，权限继续使用项目 RBAC。
+- 工具可见性和执行都校验当前权限。MCP 专用权限先加入启动种子。新增工具同步更新中英文 [MCP 接入指南](docs/mcp.zh-CN.md)，并验证未授权发现、直接调用和 Token 撤销。
+- 本地 Token 管理通过 `task mcp-token -- issue|list|revoke ...`。Token 明文只在签发时输出。
 
 ## Adding new modules (新增模块注意事项)
 

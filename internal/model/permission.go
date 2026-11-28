@@ -220,3 +220,9 @@ type UserPermissionInfo struct {
 	Roles           []Role   `json:"roles"`
 	PermissionCodes []string `json:"permission_codes"`
 }
+
+// PermissionUserRead allows listing users through REST and MCP.
+const PermissionUserRead = "user.read"
+
+// PermissionMCPManage allows managing MCP tokens for the signed-in account.
+const PermissionMCPManage = "mcp.manage"

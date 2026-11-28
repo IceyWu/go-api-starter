@@ -10,7 +10,7 @@ import (
 	"time"
 )
 
-var permMeta = map[string][2]string{"user.create": {"创建用户", "允许创建新用户"}, "user.read": {"查看用户", "允许查看用户列表和详情"}, "user.update": {"编辑用户", "允许编辑用户信息"}, "user.delete": {"删除用户", "允许删除用户"}, "role.create": {"创建角色", "允许创建角色"}, "role.read": {"查看角色", "允许查看角色"}, "role.update": {"编辑角色", "允许编辑角色"}, "role.delete": {"删除角色", "允许删除角色"}, "permission.create": {"创建权限", "允许创建权限"}, "permission.read": {"查看权限", "允许查看权限"}, "permission.update": {"编辑权限", "允许编辑权限"}, "permission.delete": {"删除权限", "允许删除权限"}, "file.upload": {"上传文件", "允许上传文件"}, "file.delete": {"删除文件", "允许删除文件"}}
+var permMeta = map[string][2]string{model.PermissionMCPManage: {"管理 MCP", "允许管理本人 MCP Token"}, "user.create": {"创建用户", "允许创建新用户"}, "user.read": {"查看用户", "允许查看用户列表和详情"}, "user.update": {"编辑用户", "允许编辑用户信息"}, "user.delete": {"删除用户", "允许删除用户"}, "role.create": {"创建角色", "允许创建角色"}, "role.read": {"查看角色", "允许查看角色"}, "role.update": {"编辑角色", "允许编辑角色"}, "role.delete": {"删除角色", "允许删除角色"}, "permission.create": {"创建权限", "允许创建权限"}, "permission.read": {"查看权限", "允许查看权限"}, "permission.update": {"编辑权限", "允许编辑权限"}, "permission.delete": {"删除权限", "允许删除权限"}, "file.upload": {"上传文件", "允许上传文件"}, "file.delete": {"删除文件", "允许删除文件"}}
 var presetCodes = []string{"user.create", "user.read", "user.update", "user.delete", "role.create", "role.read", "role.update", "role.delete", "permission.create", "permission.read", "permission.update", "permission.delete", "file.upload", "file.delete"}
 
 func SyncPermissions(db *sqlx.DB, codes []string) {

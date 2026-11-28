@@ -24,10 +24,7 @@ func NewPermissionMiddleware(permService service.PermissionServiceInterface) *Pe
 // RequirePermission checks if the user has the required permission.
 // It also collects the permission code for auto-seeding.
 func (m *PermissionMiddleware) RequirePermission(permissionCode string) transport.HandlerFunc {
-	// 路由注册阶段自动收集 code
-	m.mu.Lock()
-	m.collectedCodes[permissionCode] = struct{}{}
-	m.mu.Unlock()
+	m.RegisterPermission(permissionCode)
 
 	return func(c *transport.Context) {
 		userIDVal, exists := c.Get("userID")
@@ -60,6 +57,13 @@ func (m *PermissionMiddleware) RequirePermission(permissionCode string) transpor
 
 		c.Next()
 	}
+}
+
+// RegisterPermission includes a permission checked by a custom route in startup seeding.
+func (m *PermissionMiddleware) RegisterPermission(code string) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.collectedCodes[code] = struct{}{}
 }
 
 // CollectedCodes returns all permission codes that were registered via RequirePermission.

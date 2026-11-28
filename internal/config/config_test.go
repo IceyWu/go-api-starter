@@ -18,8 +18,14 @@ func TestLoadAppliesProfileAndEnvironmentOverrides(t *testing.T) {
 	t.Setenv("GO_API_REDIS__ENABLED", "true")
 	t.Setenv("GO_API_SKIP_AUTH__PATHS", "/api/v1/test/callback,/api/v1/test/hooks/*/complete")
 
+	t.Setenv("GO_API_MCP__ENABLED", "true")
+	t.Setenv("GO_API_MCP__TOOLS", "get_my_profile, list_users")
+
 	cfg := Load()
 
+	if want := []string{"get_my_profile", "list_users"}; !cfg.MCP.Enabled || !reflect.DeepEqual(cfg.MCP.Tools, want) {
+		t.Fatalf("expected MCP overrides, got %#v", cfg.MCP)
+	}
 	if cfg.App.Env != "development" {
 		t.Fatalf("expected development profile, got %q", cfg.App.Env)
 	}

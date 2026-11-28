@@ -13,6 +13,189 @@
     "host": "localhost:9527",
     "basePath": "/",
     "paths": {
+        "/api/v1/mcp": {
+            "get": {
+                "summary": "Get MCP management overview",
+                "description": "Returns deployment configuration and token metadata for the signed-in account. Requires mcp.manage.",
+                "tags": [
+                    "MCP Management"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "OK",
+                        "schema": {
+                            "type": "object",
+                            "properties": {
+                                "code": {
+                                    "type": "integer"
+                                },
+                                "message": {
+                                    "type": "string"
+                                },
+                                "data": {
+                                    "type": "object",
+                                    "properties": {
+                                        "enabled": {
+                                            "type": "boolean"
+                                        },
+                                        "endpoint_path": {
+                                            "type": "string"
+                                        },
+                                        "tools": {
+                                            "type": "array",
+                                            "items": {
+                                                "type": "string"
+                                            }
+                                        },
+                                        "tokens": {
+                                            "type": "array",
+                                            "items": {
+                                                "$ref": "#/definitions/model.MCPTokenMetadata"
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Access JWT required"
+                    },
+                    "403": {
+                        "description": "MCP management permission required"
+                    }
+                }
+            }
+        },
+        "/api/v1/mcp/tokens": {
+            "post": {
+                "summary": "Issue an MCP token",
+                "description": "Issues a token for the signed-in account. Requires mcp.manage. The response contains the only copy of the secret.",
+                "tags": [
+                    "MCP Management"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "responses": {
+                    "201": {
+                        "description": "Created",
+                        "schema": {
+                            "type": "object",
+                            "properties": {
+                                "code": {
+                                    "type": "integer"
+                                },
+                                "message": {
+                                    "type": "string"
+                                },
+                                "data": {
+                                    "type": "object",
+                                    "properties": {
+                                        "token": {
+                                            "$ref": "#/definitions/model.MCPTokenMetadata"
+                                        },
+                                        "secret": {
+                                            "type": "string"
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "description": "Access JWT required"
+                    },
+                    "403": {
+                        "description": "MCP management permission required"
+                    },
+                    "400": {
+                        "description": "Invalid name or lifetime"
+                    },
+                    "409": {
+                        "description": "MCP is disabled"
+                    }
+                },
+                "parameters": [
+                    {
+                        "in": "body",
+                        "name": "request",
+                        "required": true,
+                        "schema": {
+                            "type": "object",
+                            "required": [
+                                "name",
+                                "ttl_days"
+                            ],
+                            "properties": {
+                                "name": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 100
+                                },
+                                "ttl_days": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 90
+                                }
+                            }
+                        }
+                    }
+                ]
+            }
+        },
+        "/api/v1/mcp/tokens/{uid}": {
+            "delete": {
+                "summary": "Revoke an MCP token",
+                "description": "Idempotently revokes a token belonging to the signed-in account. Requires mcp.manage.",
+                "tags": [
+                    "MCP Management"
+                ],
+                "produces": [
+                    "application/json"
+                ],
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "responses": {
+                    "204": {
+                        "description": "No Content"
+                    },
+                    "401": {
+                        "description": "Access JWT required"
+                    },
+                    "403": {
+                        "description": "MCP management permission required"
+                    },
+                    "400": {
+                        "description": "Invalid token UID"
+                    }
+                },
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "uid",
+                        "required": true,
+                        "type": "string"
+                    }
+                ]
+            }
+        },
         "/api/v1/system/ping": {
             "get": {
                 "description": "检查 API 服务是否正常运行",
@@ -2051,6 +2234,37 @@
         }
     },
     "definitions": {
+        "model.MCPTokenMetadata": {
+            "type": "object",
+            "required": [
+                "uid",
+                "name",
+                "created_at",
+                "expires_at",
+                "revoked_at"
+            ],
+            "properties": {
+                "uid": {
+                    "type": "string"
+                },
+                "name": {
+                    "type": "string"
+                },
+                "created_at": {
+                    "type": "string",
+                    "format": "date-time"
+                },
+                "expires_at": {
+                    "type": "string",
+                    "format": "date-time"
+                },
+                "revoked_at": {
+                    "type": "string",
+                    "format": "date-time",
+                    "x-nullable": true
+                }
+            }
+        },
         "handler.HealthResponse": {
             "type": "object",
             "properties": {

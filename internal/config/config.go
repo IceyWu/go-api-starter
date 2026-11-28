@@ -29,6 +29,13 @@ type Config struct {
 	Wechat      WechatConfig      `mapstructure:"wechat"`
 	WS          WebSocketConfig   `mapstructure:"ws"`
 	SkipAuth    SkipAuthConfig    `mapstructure:"skip_auth"`
+	MCP         MCPConfig         `mapstructure:"mcp"`
+}
+
+// MCPConfig controls the MCP endpoint and its deployment allowlist.
+type MCPConfig struct {
+	Enabled bool     `mapstructure:"enabled"`
+	Tools   []string `mapstructure:"tools"`
 }
 
 // SkipAuthConfig allows trusted callers to bypass JWT on explicitly configured paths.
@@ -255,7 +262,7 @@ func Load() *Config {
 			key = strings.TrimPrefix(key, configEnvPrefix)
 			key = strings.ToLower(strings.ReplaceAll(key, "__", "."))
 			switch key {
-			case "skip_auth.paths", "storage.allowed_extensions", "cors.allow_origins", "cors.allow_methods", "cors.allow_headers", "redis.cluster_addrs":
+			case "mcp.tools", "skip_auth.paths", "storage.allowed_extensions", "cors.allow_origins", "cors.allow_methods", "cors.allow_headers", "redis.cluster_addrs":
 				values := []string{}
 				for _, item := range strings.Split(value, ",") {
 					if item = strings.TrimSpace(item); item != "" {
